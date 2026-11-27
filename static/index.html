@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NoCap Claims - fight a rejected health-insurance claim</title>
+<link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <span class="logo">NoCap</span><span class="logo2">Claims</span>
+  </div>
+  <label class="lang">
+    <span class="sr">Language</span>
+    <select id="lang">
+      <option value="en">English</option>
+      <option value="kn">ಕನ್ನಡ</option>
+      <option value="hi">हिन्दी</option>
+    </select>
+  </label>
+</header>
+
+<main>
+  <section class="hero">
+    <h1 data-i18n="tagline">No cap, your rejected claim deserves a second look.</h1>
+    <p class="muted" data-i18n="sub">Snap the insurer's letter. We check it against IRDAI rules and tell you exactly what to do next.</p>
+  </section>
+
+  <!-- STEP 1: upload -->
+  <section id="step1" class="card">
+    <h2><span class="num">1</span> <span data-i18n="s1">Your documents</span></h2>
+    <fieldset class="cover">
+      <legend data-i18n="coverq">What cover do you have?</legend>
+      <label><input type="radio" name="cover" value="private" checked> <span data-i18n="c_private">Personal / family policy</span></label>
+      <label><input type="radio" name="cover" value="employer"> <span data-i18n="c_employer">Employer (group) policy</span></label>
+      <label><input type="radio" name="cover" value="pmjay"> <span data-i18n="c_pmjay">Ayushman Bharat (PM-JAY)</span></label>
+    </fieldset>
+
+    <label class="drop" id="drop">
+      <input type="file" id="files" accept="image/*,application/pdf" multiple>
+      <strong data-i18n="upload">Upload the rejection or settlement letter</strong>
+      <span class="muted" data-i18n="upload2">Photo or PDF. Add the policy schedule or itemised bill if you have them (max 5).</span>
+    </label>
+    <ul id="filelist" class="files"></ul>
+
+    <div class="samples">
+      <span class="muted">Try a sample:</span>
+      <button type="button" class="chip" data-sample="sample_moratorium.png">5-year rule case</button>
+      <button type="button" class="chip" data-sample="sample_deduction.png">Wrong deduction</button>
+      <button type="button" class="chip" data-sample="sample_valid_cataract.png">Valid rejection</button>
+    </div>
+
+    <label class="consent"><input type="checkbox" id="consent">
+      <span data-i18n="consent">I agree: my documents are read by Google Gemini to extract facts, processed in memory and not stored. Only anonymous statistics are kept.</span></label>
+    <button id="btnExtract" class="primary" disabled data-i18n="read">Read my documents</button>
+    <p id="err1" class="error" role="alert"></p>
+  </section>
+
+  <!-- STEP 2: review facts -->
+  <section id="step2" class="card hidden">
+    <h2><span class="num">2</span> <span data-i18n="s2">Check what we read</span></h2>
+    <ul id="warnings" class="warnings"></ul>
+    <p class="muted" data-i18n="review">Fix anything that's wrong. Fields we weren't sure about are highlighted.</p>
+    <form id="factsForm" class="grid"></form>
+    <h3>Bill lines (for deduction checks)</h3>
+    <table class="bill" id="billTable"><thead><tr><th>Item</th><th>Type</th><th>Billed (Rs)</th><th>Not paid (Rs)</th><th></th></tr></thead><tbody></tbody></table>
+    <button type="button" id="addBill" class="ghost">+ Add bill line</button>
+    <button id="btnAnalyze" class="primary" data-i18n="check">Check against IRDAI rules</button>
+    <p id="err2" class="error" role="alert"></p>
+  </section>
+
+  <!-- STEP 3: verdict -->
+  <section id="step3" class="card hidden">
+    <h2><span class="num">3</span> <span data-i18n="s3">Our verdict</span> <span id="translateStatus" class="muted small"></span></h2>
+    <div id="verdict" class="verdict"></div>
+    <div class="summary">
+      <p id="summaryLocal"></p>
+      <button id="btnListen" class="ghost" data-i18n="listen">Listen</button>
+      <audio id="player" hidden></audio>
+    </div>
+    <h3 data-i18n="why">Why</h3>
+    <div id="findings"></div>
+    <h3 data-i18n="next">What to do next</h3>
+    <ol id="actions" class="actions"></ol>
+    <ol id="timeline" class="timeline"></ol>
+
+    <div id="calendarLinks" class="gtools hidden"></div>
+    <div id="ombudsmanBox" class="ombudsman-box hidden">
+      <label class="small muted" for="ombudsmanCity">Find your nearest Insurance Ombudsman office (Google Maps):</label>
+      <div class="row">
+        <select id="ombudsmanCity"></select>
+        <a id="ombudsmanMap" class="ghost link-btn" target="_blank" rel="noopener">Open in Google Maps ↗</a>
+      </div>
+      <p id="ombudsmanAddr" class="small muted"></p>
+    </div>
+
+    <div id="letterBox" class="hidden">
+      <h3 data-i18n="letter">Your appeal letter</h3>
+      <p class="muted" id="letterSource"></p>
+      <textarea id="letter" rows="18"></textarea>
+      <label class="consent"><input type="checkbox" id="approve">
+        <span data-i18n="approve">I've checked every name, date and amount in this letter. I'll send it myself.</span></label>
+      <div class="row">
+        <button id="btnCopy" class="primary" disabled data-i18n="copy">Copy letter</button>
+        <button id="btnGmail" class="ghost" disabled data-i18n="gmail">Open in Gmail draft</button>
+        <button id="btnDownload" class="ghost" disabled data-i18n="download">Download .txt</button>
+      </div>
+    </div>
+    <ul id="missing" class="muted small"></ul>
+    <ul id="disclaimers" class="disclaimers"></ul>
+    <button id="btnRestart" class="ghost" data-i18n="restart">Check another claim</button>
+  </section>
+
+  <section class="card insights">
+    <h2>What we're learning</h2>
+    <p class="muted">IRDAI doesn't publish why claims are rejected. Every anonymous check adds to this picture.</p>
+    <div id="insights" class="small"></div>
+  </section>
+</main>
+<footer class="muted small">NoCap Claims is not legal or medical advice. Rules shown with their public sources. Built with Gemini 4 at the Gemini 4 Sprint, Bengaluru.</footer>
+<script src="/static/app.js"></script>
+</body>
+</html>
