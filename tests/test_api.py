@@ -100,3 +100,31 @@ def test_translate_endpoint(monkeypatch):
     monkeypatch.setattr(gemini, "translate_verdict", lambda p, lang: {**p, "headline": "ಕನ್ನಡ ತೀರ್ಮಾನ"})
     r = client.post("/api/translate", json={"language": "kn", "headline": "Strong case", "summary": "Test"})
     assert r.status_code == 200 and r.json()["headline"] == "ಕನ್ನಡ ತೀರ್ಮಾನ"
+
+
+def test_text_upload_and_renamed_pdf_fallback(monkeypatch):
+    seen_parts = []
+
+    def fake_extract(parts):
+        seen_parts.append(parts)
+        return dict(EXTRACTED)
+
+    monkeypatch.setattr(gemini, "extract", fake_extract)
+    monkeypatch.setattr(gemini, "gate", lambda parts: GateResult(category=Category.DEDUCTION, confidence=0.9))
+
+    # Plain .txt works
+    r1 = client.post("/api/extract", files=[("files", ("case.txt", b"Claim rejected under clause 4.1", "text/plain"))],
+                     data={"cover_type": "private", "consent": "true"})
+    assert r1.status_code == 200
+    assert seen_parts[-1][0]["type"] == "text"
+
+    # Text renamed to .pdf works instead of crashing Gemini with 400
+    r2 = client.post("/api/extract", files=[("files", ("policy.pdf", b"Complaint No. GI-1634/2011-2012", "application/pdf"))],
+                     data={"cover_type": "private", "consent": "true"})
+    assert r2.status_code == 200
+    assert seen_parts[-1][0]["type"] == "text"
+
+    # Truly corrupt binary PDF gets clean 400
+    r3 = client.post("/api/extract", files=[("files", ("broken.pdf", b"\x00\x01\x02corrupt", "application/pdf"))],
+                     data={"cover_type": "private", "consent": "true"})
+    assert r3.status_code == 400

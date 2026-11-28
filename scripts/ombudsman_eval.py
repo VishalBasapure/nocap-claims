@@ -13,6 +13,7 @@ Pitch line if it holds up: "We tested NoCap on N real Ombudsman awards; it agree
 """
 import argparse
 import base64
+import glob
 import json
 import sys
 from pathlib import Path
@@ -50,7 +51,11 @@ def main():
     ap.add_argument("--max", type=int, default=40)
     a = ap.parse_args()
     rows = []
-    for pdf in a.pdfs:
+    pdf_paths = []
+    for pat in a.pdfs:
+        matches = sorted(glob.glob(pat))
+        pdf_paths.extend(matches if matches else [pat])
+    for pdf in pdf_paths:
         data = base64.b64encode(Path(pdf).read_bytes()).decode()
         resp = client().interactions.create(
             model=MODELS["reason"],

@@ -27,7 +27,7 @@ app = FastAPI(title="NoCap Claims", version="0.2.0")
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 app.mount("/samples", StaticFiles(directory=ROOT / "samples"), name="samples")
 
-ALLOWED = {"image/png", "image/jpeg", "image/webp", "image/heic", "image/heif", "application/pdf"}
+ALLOWED = {"image/png", "image/jpeg", "image/webp", "image/heic", "image/heif", "application/pdf", "text/plain"}
 _rate_buckets: dict[str, deque[float]] = defaultdict(deque)
 
 
@@ -86,13 +86,23 @@ async def extract(request: Request, files: list[UploadFile] = File(...), cover_t
     blobs = []
     for f in files:
         data = await f.read()
+        if not data:
+            raise HTTPException(400, f"{f.filename} is empty.")
         if len(data) > MAX_UPLOAD_BYTES:
             raise HTTPException(413, f"{f.filename} is too large (max {MAX_UPLOAD_BYTES // 1_000_000} MB).")
-        mime = (f.content_type or "").lower()
+        mime = (f.content_type or "").lower().split(";")[0].strip()
         if mime == "image/jpg":
             mime = "image/jpeg"
+        if (f.filename or "").lower().endswith(".txt") and mime in ("", "application/octet-stream", "text/plain"):
+            mime = "text/plain"
         if mime not in ALLOWED:
-            raise HTTPException(415, f"{f.filename}: upload a photo (JPG/PNG/WEBP/HEIC) or a PDF.")
+            raise HTTPException(415, f"{f.filename}: upload a photo (JPG/PNG/WEBP/HEIC), PDF, or .txt file.")
+        if mime == "application/pdf" and not data.lstrip().startswith(b"%PDF-"):
+            # Handle plain text accidentally renamed to .pdf; reject truly corrupt binary PDFs cleanly.
+            if b"\x00" not in data[:4096]:
+                mime = "text/plain"
+            else:
+                raise HTTPException(400, f"{f.filename} is corrupted or not a real PDF. Upload a valid PDF, image, or .txt file.")
         blobs.append((data, mime))
     try:
         return extract_case(blobs, cover_type)

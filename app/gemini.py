@@ -66,6 +66,11 @@ IMAGE_MIMES = {"image/png", "image/jpeg", "image/webp", "image/heic", "image/hei
 def to_parts(files: list[tuple[bytes, str]]) -> list[dict]:
     parts = []
     for data, mime in files:
+        if mime == "text/plain":
+            txt = data.decode("utf-8", errors="replace").strip()
+            if txt:
+                parts.append({"type": "text", "text": f"DOCUMENT TEXT:\n{txt[:40000]}"})
+            continue
         b64 = base64.b64encode(data).decode()
         if mime == "application/pdf":
             parts.append({"type": "document", "data": b64, "mime_type": mime})
